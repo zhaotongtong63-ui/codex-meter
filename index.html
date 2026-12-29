@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Codex Meter · 用量监控</title>
+<link rel="icon" href="/favicon.ico"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/board.css"><script defer src="/board.js"></script><script defer src="/meter.js"></script>
+</head>
+<body>
+<header><div class="wrap nav">
+<div class="brand"><span class="logo"><i></i><i></i><i></i></span>Codex <b>Meter</b></div>
+<nav><button data-tab="overview" class="active">实时概览</button><button data-tab="periods">额度周期</button><button data-tab="detail">用量明细</button><button data-tab="account">账户历史</button><button data-tab="global">全球榜单</button></nav>
+<div class="tools"><button id="live" title="查看同步状态"><i class="signal"></i><span>正在连接</span></button><button class="icon" id="refresh" aria-label="立即刷新" title="立即刷新" data-icon="refresh"></button><button class="icon" id="help" aria-label="统计说明" title="统计说明" data-icon="help"></button></div>
+</div></header>
+<main class="wrap">
+<section class="heading"><div class="title"><h1>实时概览</h1><span id="period"></span></div>
+<div class="actions"><div class="picker" id="dates"><button data-d="0" class="selected">今日</button><button data-d="1">昨日</button><button data-d="7">近 7 天</button><button data-d="30">近 30 天</button><button id="custom" title="自定义日期" aria-label="自定义日期" data-icon="calendar"></button></div><button id="export" class="outline" data-icon="download">导出 CSV</button></div></section>
+<div id="notice" hidden></div>
+<section id="overview">
+<div class="heroGrid">
+<article class="hero"><div id="wave"></div><div class="top"><h2 id="windowLabel">Codex 额度</h2><span id="plan"></span></div>
+<div class="gaugeBlock"><div class="gauge" id="gauge"></div><div id="quotaInfo"></div></div>
+<button class="cycle" id="cycle"></button></article>
+<article class="totals card"><div class="top"><div class="label"><h2>Token 总用量</h2><button class="hint" data-icon="info" aria-label="计量说明" title="计量说明"></button></div><span id="counts"></span></div>
+<div class="sumLine"><strong id="sum">—</strong><div id="hit"></div></div>
+<div class="parts" id="parts"></div></article></div>
+<div class="graphGrid"><article class="card trend">
+<div class="top"><h2>用量趋势</h2><div class="controls">
+<label class="select"><select id="metric" aria-label="趋势指标"><option value="7">全部 Token</option><option value="3">输入总计</option><option value="4">缓存输入</option><option value="9">未缓存输入</option><option value="5">输出总计</option><option value="6">推理输出</option><option value="10">常规输出</option><option value="11">调用次数</option></select></label>
+<label class="select"><select id="step" aria-label="时间间隔"></select></label></div></div>
+<div class="chart" id="chart"></div>
+</article><article class="card rank"><div class="top"><h2>会话用量排行</h2><button class="small privacy" title="显示或隐藏本机会话名"></button></div><div id="rankings"></div></article></div>
+<article class="card tableCard"><div class="top"><h2>最近调用</h2><button class="small" id="more">全部明细 <span data-icon="right"></span></button></div><div class="scroll" id="recent"></div></article>
+</section>
+<section id="periods" hidden>
+<article class="card cycleSummary">
+<div class="top chooser"><div class="controls"><label class="select"><select id="bucket" aria-label="额度窗口"></select></label><label class="select"><select id="cycleSelect" aria-label="选择重置周期"></select></label></div><div class="controls"><button class="outline" id="older">上一期</button><button class="outline" id="newer">下一期</button><button id="current" class="outline primary">回到本期</button></div></div>
+<div id="cycleStats"></div>
+<div id="cycleExplain"></div>
+</article>
+<article class="card tableCard">
+<div class="top chooser"><h2>本期会话用量 <span id="cycleCount"></span></h2><div class="controls"><button class="small privacy"></button><div class="picker"><button id="merged" class="selected">合并子代理</button><button id="separate">分别查看</button></div></div></div>
+<div id="cycleTable" class="scroll"></div>
+</article>
+</section>
+<section id="detail" hidden>
+<article class="card tableCard">
+<div class="top detailControls"><div class="picker" id="kinds"><button data-kind="calls" class="selected">逐次调用</button><button data-kind="sessions">按会话</button><button data-kind="models">按模型</button></div>
+<div class="controls"><button class="small privacy"></button><label class="select"><select id="model" aria-label="模型筛选"></select></label><label class="search"><span data-icon="search"></span><input id="search" type="search" placeholder="搜索会话或编号" aria-label="搜索会话或编号"></label></div></div>
+<div id="drill"></div><div class="subtotals" id="subtotals"></div>
+<div class="scroll" id="details"></div><div id="pages"></div></article>
+</section>
+<section id="account" hidden>
+<div class="card history"><div class="top"><h2>官方账户用量</h2><span id="histSync"></span></div><div id="histStats"></div><div class="chart" id="histChart"></div>
+<p>来自 Codex 官方账户的按日汇总，日期沿用官方口径，可能有延迟。未返回的日期留空。本机实时明细单独统计。</p></div>
+<article class="card tableCard"><div class="top"><h2>每日用量</h2><span id="dayCount"></span></div><div id="days" class="scroll"></div></article></section>
+<section id="global" hidden>
+<div class="top boardTabs">
+  <div id="boardType" class="picker"><button data-view="people" class="selected">个人榜</button><button data-view="agents">AI 工具榜</button><button data-view="models">模型榜</button><button data-view="apps">应用榜</button></div>
+  <label class="select" id="clientBox"><select id="boardClient" aria-label="按 AI 工具筛选个人榜"></select></label>
+  <div class="picker" id="boardDates"></div>
+</div>
+<div id="boardNotice" role="status" hidden></div>
+<div id="boardStats"></div>
+<div id="boardScope"></div>
+<article class="card tableCard boardList">
+  <div class="top"><div class="label"><h2 id="boardName">公开用户排名</h2><span id="boardCount"></span></div>
+  <div class="controls"><button id="myPlace" class="outline" hidden>定位我的用量</button><label class="search"><span data-icon="search"></span><input type="search" id="boardSearch" placeholder="搜索公开用户名" aria-label="榜单内搜索"></label></div></div>
+  <div class="scroll" id="boardRows"></div><div id="boardPages"></div>
+</article>
+<div id="boardNotes"></div>
+</section>
+<footer><span id="foot"></span><button class="small" id="info">数据来源与统计说明</button></footer>
+</main>
+<div id="tooltip" hidden></div><div id="toast" hidden role="status"></div>
+<dialog id="modal"><div class="top"><h2 id="modalTitle"></h2><button data-icon="close" class="icon" id="close" aria-label="关闭"></button></div><div id="modalBody"></div></dialog>
+</body></html>

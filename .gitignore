@@ -1,0 +1,34 @@
+# Local account, conversations, exports and caches
+.codex/
+CodexMeter/
+sessions/
+archived_sessions/
+public-boards-*/
+*.sqlite*
+*.db*
+*.jsonl*
+*.log
+*.csv
+auth.json
+config.toml
+.env*
+*.pem
+*.key
+
+# Local development and packaged binaries
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+*.exe
+*.pdb
+*.zip
+*.lnk
+Thumbs.db
+Desktop.ini
+.DS_Store
+.vscode/
+.idea/
+work/
+dist/
+build/
