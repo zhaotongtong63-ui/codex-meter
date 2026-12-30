@@ -81,6 +81,10 @@ function waves(){
  let s='';for(let n=0;n<25;n++)s+='<path d="M175 292 C 270 '+(205+n*3)+', 330 '+(282-n*6)+', 550 '+(83-n*5)+'" stroke="rgba(117,242,188,'+(.07+n*.002)+')" stroke-width=".85" fill="none"/>';
  $('#wave').innerHTML='<svg viewBox="0 0 470 260" preserveAspectRatio="none">'+s+'</svg>'
 }
+function resetLine(change){
+ if(!change)return '';
+ return (change.early?'提前重置':'周期重置')+' · '+stamp(change.at*1000,true)+' 首次记录新周期，已用 '+fmt(change.before)+'% → '+fmt(change.after)+'%。';
+}
 function renderQuota(){
  const q=statusData?.quota||{},arr=q.windows||[];if(windowIndex>=arr.length)windowIndex=0;
  const w=arr[windowIndex],t=w?.reset,expired=w&&t&&t<=Date.now()/1000,valid=w&&!expired,left=valid?Number((100-w.used).toFixed(2)):null;
@@ -92,7 +96,12 @@ function renderQuota(){
  let secs=t?Math.max(t-Date.now()/1000,0):0,days=Math.floor(secs/86400),hrs=Math.floor(secs/3600)%24,mins=Math.floor(secs/60)%60;
  let txt=days?days+' 天 '+hrs+' 小时':hrs?hrs+' 小时 '+mins+' 分钟':mins+' 分钟';
  let d=t?new Date(t*1000):null;
- $('#quotaInfo').innerHTML=valid?'<div>已用 <b>'+w.used+'%</b></div>'+(d?'<div class="reset">'+(d.getMonth()+1)+' 月 '+d.getDate()+' 日 '+clock(d,false)+' 重置</div><div>还剩 '+txt+'</div>':'<div>未返回重置时间</div>'):(expired?'周期已结束，等待同步':statusData?.busy.includes('quota')?'正在读取官方额度…':'未获取到官方额度');
+ let observed=w?.observed||q.timestamp, source=w?.source||q.mode;
+ $('#quotaInfo').innerHTML=valid?'<div>已用 <b>'+w.used+'%</b></div>'+(d?'<div class="reset">下次重置 '+dateStr(d)+' '+clock(d,false)+'</div><div>还剩 '+txt+'</div>':'<div>未返回重置时间</div>')+(observed?'<div class="quotaSource">'+(source==='official'?'账户查询':'额度快照')+' '+(ymd(new Date(observed*1000))===ymd(new Date())?clock(new Date(observed*1000)):stamp(observed*1000).slice(0,-3))+'</div>':''):(expired?'周期已结束，等待同步':statusData?.busy.includes('quota')?'正在读取官方额度…':'未获取到官方额度');
+ let history=$('#resetHistory'),change=valid&&w.transition;
+ history.hidden=!change;
+ history.title=resetLine(change);
+ history.innerHTML=change?'<span><i></i>'+(change.early?'提前重置':'周期重置')+' · '+stamp(change.at*1000).slice(0,-3)+'</span><strong>已用 '+fmt(change.before)+'% → '+fmt(change.after)+'%</strong>':'';
  if(arr.length>1){$('#quotaInfo').insertAdjacentHTML('beforeend','<button id="switch" class="switch">切换至'+windowName(arr[(windowIndex+1)%arr.length].minutes)+'</button>');$('#switch').onclick=()=>{windowIndex=(windowIndex+1)%arr.length;renderQuota()}}
  let c=$('#cycle');c.disabled=!valid||w.total==null;
  c.innerHTML='<span>本周期本机用量</span><span><b>'+fmt(valid?w.total:null)+'</b> Token '+icon('right',14)+'</span>';
@@ -244,7 +253,7 @@ $('#export').onclick=()=>{
 
 function info(){
  let s=statusData,q=s?.quota,p=s?.progress;
- openDialog('数据来源与统计说明','<h3>当前额度</h3><p>读取 Codex 官方的可用额度窗口。优先展示时间较新的官方查询或本机 Codex 额度快照。额度随模型、任务与缓存等因素变化，百分比无法精确换成剩余 Token。周期以官方重置时间和本机额度快照划分。相同窗口的少量时间漂移合并，提前切换时上一期在下一期起点结束。周、月或小时窗口各自独立，不能相加。</p><h3>Token 如何计算</h3><p>未缓存输入 + 缓存输入 = 输入总计。常规输出 + 推理输出 = 输出总计。输入总计 + 输出总计 = Token 总用量。缓存命中率为缓存输入占所有输入的比例。调用按模型响应计，一条消息可能触发多次调用。</p><h3>本机明细</h3><p>每 2 秒检查新增日志。模型完成调用并写入记录后才会更新。包含当地时区的活动、归档和子代理会话。按响应去重，旧格式仅采纳有效增量。默认显示可用的会话名称，点击眼睛可隐藏。子代理可追溯到主会话。会话排行条长度相对第一名。</p><p>已索引 '+fmt(p?Math.max(0,p.total-p.pending-p.errors):null)+' 份，其中压缩归档 '+fmt(p?.archives)+' 份。没有可拆分用量的历史快照 '+fmt(p?.snapshots)+' 条，已排除。异常计量 '+fmt(p?.rejected)+' 条，读取失败 '+fmt(p?.errors)+' 份。</p><h3>账户历史与同步</h3><p>官方账户按日汇总可能滞后，覆盖范围和本机日志不同，不相加。打开时约每 90 秒查询额度，每 30 分钟查询按日历史。本机服务仅监听 127.0.0.1，以已登录的 Codex CLI 查询官方统计。仅在进入全球榜单时按需读取 Tokscale 或 OpenRouter 的公开榜单。个人位置在本机计算，绝不向榜单来源提交用量或会话。</p><p>额度来源为'+(q?.mode==='log'?'本机 Codex 快照':'官方账户查询')+'，更新时间 '+(q?.timestamp?stamp(q.timestamp*1000,true):'暂无')+'。最近本机计量 '+stamp(s?.last,true)+'。</p>'+(Object.values(s?.errors||{}).map(t=>'<p class="invalid">'+esc(t)+'</p>').join(''))+'<h3>关闭面板</h3><p>关闭所有面板页约 5 分钟后本地服务自动退出。需要时双击启动程序即可重新打开。</p><button id="stop" class="outline">停止本地服务</button>');
+ openDialog('数据来源与统计说明','<h3>当前额度</h3><p>读取 Codex 官方的可用额度窗口。同一周期以更新的有效快照为准。新周期出现后，晚到的旧周期记录不再覆盖它。卡片中的重置记录显示首次观测到新周期的时间及前后已用比例。额度随模型、任务与缓存等因素变化，百分比无法精确换成剩余 Token。周期以官方重置时间和本机额度快照划分。相同窗口的少量时间漂移合并，提前切换时上一期在下一期起点结束。周、月或小时窗口各自独立，不能相加。</p><h3>Token 如何计算</h3><p>未缓存输入 + 缓存输入 = 输入总计。常规输出 + 推理输出 = 输出总计。输入总计 + 输出总计 = Token 总用量。缓存命中率为缓存输入占所有输入的比例。调用按模型响应计，一条消息可能触发多次调用。</p><h3>本机明细</h3><p>每 2 秒检查新增日志。模型完成调用并写入记录后才会更新。包含当地时区的活动、归档和子代理会话。按响应去重，旧格式仅采纳有效增量。默认显示可用的会话名称，点击眼睛可隐藏。子代理可追溯到主会话。会话排行条长度相对第一名。</p><p>已索引 '+fmt(p?Math.max(0,p.total-p.pending-p.errors):null)+' 份，其中压缩归档 '+fmt(p?.archives)+' 份。没有可拆分用量的历史快照 '+fmt(p?.snapshots)+' 条，已排除。异常计量 '+fmt(p?.rejected)+' 条，读取失败 '+fmt(p?.errors)+' 份。</p><h3>账户历史与同步</h3><p>官方账户按日汇总可能滞后，覆盖范围和本机日志不同，不相加。打开时约每 90 秒查询额度，每 30 分钟查询按日历史。本机服务仅监听 127.0.0.1，以已登录的 Codex CLI 查询官方统计。仅在进入全球榜单时按需读取 Tokscale 或 OpenRouter 的公开榜单。个人位置在本机计算，绝不向榜单来源提交用量或会话。</p><p>额度来源为'+(q?.mode==='log'?'本机 Codex 快照':'官方账户查询')+'，更新时间 '+(q?.timestamp?stamp(q.timestamp*1000,true):'暂无')+'。最近本机计量 '+stamp(s?.last,true)+'。</p>'+(Object.values(s?.errors||{}).map(t=>'<p class="invalid">'+esc(t)+'</p>').join(''))+'<h3>关闭面板</h3><p>关闭所有面板页约 5 分钟后本地服务自动退出。需要时双击启动程序即可重新打开。</p><button id="stop" class="outline">停止本地服务</button>');
  $('#stop').onclick=async e=>{let b=e.currentTarget;if(b.dataset.sure!=='1'){b.textContent='确认停止所有面板页的刷新';b.dataset.sure='1';return}try{await api('stop',true);$('#modal').close();notify('本地服务已停止，双击启动程序可恢复')}catch{notify('本地服务已断开')}}
 }
 for(let el of [$('#live'),$('#info'),$('#help'),$('.hint')])el.onclick=info;
@@ -309,6 +318,7 @@ setInterval(()=>{if(!document.hidden||Date.now()-lastHidden>30000){lastHidden=Da
 let chosenMinutes=0,chosenReset=0,cycleResult=null,cycleKey='',cycleSeq=0,merged=true,cycleItems=[];
 const windowTitle=m=>m===10080?'每周额度':windowName(m);
 function chooseCycle(m,r){
+ if(cycleResult?.options.some(o=>o.active&&o.minutes===m&&o.reset===r))r=0;
  chosenMinutes=m;chosenReset=r;cycleKey='';cycleResult=null;renderCycle()
 }
 function nearWindow(x){return x.active?'当前周期':x.end<x.reset?'提前切换':x.end*1000>Date.now()?'最近记录':'历史周期'}
@@ -364,7 +374,7 @@ function renderCycle(){
  $('#cycleStats').innerHTML=stat('已用 Token','本机 · '+fmt(calls)+' 次调用',fmt(sum))+stat('满额 Token','按本期使用结构折算',estimate(cap),true)+stat(c.active?'剩余 Token':'末次剩余 Token',c.active?'按相同用法推算':'按末次观测折算',estimate(remaining),true)+
  '<div class="stat"><span>官方已用比例</span><b>'+fmt(u)+'%</b><div class="consumed"><i style="width:'+u+'%"></i></div><small>'+nearWindow(c)+' · 剩余 '+fmt(Number((100-u).toFixed(2)))+'%</small></div>';
  let explanation=usable?'满额估算 = 本机已用 '+fmt(sum)+' ÷ 官方已用 '+fmt(u)+'%。模型、缓存、速度和其他设备用量都会影响结果。':'已用不足 5%、起始记录不全或正在索引时，暂不估算。';
- $('#cycleExplain').innerHTML='<b>官方未给出固定 Token 上限。</b> '+explanation+'<br>额度快照 '+stamp(c.last*1000,true)+'。'+(c.end<c.reset?'本期提前切换，按下一期起点截断，避免重复计数。':'同类额度按重置周期统计，不与其他窗口相加。');
+ $('#cycleExplain').innerHTML=(c.transition?'<div class="resetNote">'+resetLine(c.transition)+(c.transition.early?' 上一期原定 '+stamp(c.transition.previousReset*1000,true).slice(0,-3)+' 重置。':'')+'</div>':'')+'<b>官方未给出固定 Token 上限。</b> '+explanation+'<br>额度快照 '+stamp(c.last*1000,true)+'。'+(c.end<c.reset?'本期提前切换，按下一期起点截断，避免重复计数。':'同类额度按重置周期统计，不与其他窗口相加。');
  $('#cycleCount').textContent=fmt(items.length)+' 个会话';
  $('#merged').classList.toggle('selected',merged);$('#separate').classList.toggle('selected',!merged);
  const tr=items.map((g,i)=>{
@@ -380,7 +390,7 @@ function renderCycle(){
 }
 async function loadCycle(){
  if(!statusData?.version||tab!=='periods')return;
- let key=[statusData.server,statusData.version,statusData.quota.timestamp,partial(),chosenMinutes,chosenReset,names].join('|');
+ let key=[statusData.server,statusData.version,statusData.quota.timestamp,statusData.quota.windows.map(w=>w.reset+':'+w.used),partial(),chosenMinutes,chosenReset,names].join('|');
  if(key===cycleKey)return;
  cycleKey=key;let seq=++cycleSeq;
  try{

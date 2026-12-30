@@ -141,6 +141,83 @@ class MeterTests(unittest.TestCase):
         self.assertEqual((options[0]["reset"], options[0]["used"]), (reset, 10))
         self.assertFalse(cycles.periods(self.index.conn, quota, reset)[0]["active"])
 
+    def test_early_refresh_late_old_samples_and_restart(self):
+        handover = START + 86400 + 22
+        old = START + WEEK
+        new = handover + WEEK + 35
+
+        def sample(at, end, percent, total):
+            limits = dict(primary=dict(used_percent=percent, window_minutes=10080, resets_at=end))
+            return count(total, at=at, limits=limits)
+
+        # A busy minute straddles the reset. The last old-window message is
+        # delivered after the first zero-percent notification.
+        self.path.write_bytes(
+            sample(START, old, 0, 15)
+            + sample(handover - 1, old, 72, 30)
+            + sample(handover, new - 4, 0, 45)
+            + sample(handover + 3, new, 0, 60)
+            + sample(handover + 24, old, 72, 75)
+        )
+        self.index.scan()
+        self.index.conn.close()
+        self.index = meter.Index(self.index.root, self.db)
+        self.addCleanup(self.index.conn.close)
+        now = handover + 31
+        stale = self.index.limit
+        self.assertEqual(stale['windows'][0]['reset'], old)
+        direct = dict(timestamp=handover + 5, windows=[dict(minutes=10080, reset=new, used=0)])
+        for account in (direct, {}):
+            combined = cycles.current(account, stale, now)
+            summary = cycles.summary(self.index.conn, combined, now)
+            current = summary['windows'][0]
+            self.assertEqual((current['start'], current['total'], current['used']), (handover, 45, 0))
+            self.assertLessEqual(abs(current['reset']-new), 4)
+            self.assertEqual(current['transition'], dict(at=handover, early=True, before=72, after=0, previousReset=old))
+            periods = cycles.periods(self.index.conn, summary, now)
+            self.assertEqual(len(periods), 2)
+            self.assertTrue(periods[0]['active'])
+            self.assertFalse(periods[1]['active'])
+            self.assertEqual(periods[1]['end'], handover)
+            with patch.object(cycles.time, 'time', return_value=now):
+                totals=[]
+                for end in (0, old):
+                    part=cycles.read({'reset':[end],'minutes':[10080]},summary,lambda ids,_:{k:[] for k in ids})
+                    totals.append(sum(x['values'][4] for x in part['sessions']))
+                self.assertEqual(totals, [45, 30])
+
+    def test_official_reset_survives_older_window_and_updates_normally(self):
+        now=START+86400
+        fresh=dict(minutes=10080,reset=now+WEEK,used=0)
+        short=dict(minutes=300,reset=now+3600,used=64)
+        direct=dict(timestamp=now,windows=[fresh,short])
+        late=dict(timestamp=now+5,windows=[dict(fresh,reset=START+WEEK,used=72)])
+        self.assertEqual([w['used'] for w in cycles.current(direct,late,now+6)['windows']], [0,64])
+        late['windows'][0]=dict(fresh,reset=now+WEEK-4,used=1)
+        self.assertEqual([w['used'] for w in cycles.current(direct,late,now+7)['windows']], [1,64])
+        self.assertEqual(cycles.current({}, {}, now).get('windows',[]), [])
+
+    def test_first_snapshot_from_old_session_arrives_after_new_one(self):
+        now=START+86400
+        fresh=dict(primary=dict(used_percent=0,window_minutes=10080,resets_at=now+WEEK))
+        old=dict(primary=dict(used_percent=72,window_minutes=10080,resets_at=START+WEEK))
+        self.path.write_bytes(count(15,at=now,limits=fresh)+count(30,at=now+5,limits=old))
+        self.index.scan()
+        result=cycles.summary(self.index.conn,self.index.limit,now+10)
+        self.assertEqual(result['windows'][0]['used'],0)
+        self.assertEqual(result['windows'][0]['reset'],now+WEEK)
+
+    def test_scheduled_reset_keeps_boundary_and_expired_window_stays_expired(self):
+        end = START + WEEK
+        limit = dict(primary=dict(used_percent=90, window_minutes=10080, resets_at=end))
+        self.path.write_bytes(count(15, at=START+40, limits=limit))
+        self.index.scan()
+        quota=dict(timestamp=end+180,windows=[dict(minutes=10080,reset=end+WEEK,used=2)])
+        selected, previous = cycles.periods(self.index.conn,quota,end+180)
+        self.assertEqual((selected['start'],previous['end']), (end,end))
+        self.assertFalse(selected['transition']['early'])
+        self.assertEqual(cycles.summary(self.index.conn,quota,end+WEEK)['windows'][0]['total'],None)
+
     def test_period_boundaries_and_utc_day_are_half_open(self):
         times = [START - 1, START, START + 86399, START + 86400, START + WEEK]
         self.path.write_bytes(b"".join(record(str(i), ts) for i, ts in enumerate(times)))

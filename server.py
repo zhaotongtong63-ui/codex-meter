@@ -149,28 +149,16 @@ class Monitor:
             history=self.results.get('history',{})
             busy=list(self.active)
             errors=self.errors.copy()
-        snap=idx.limit if idx else {}
-        mode='official'
-        if snap.get('timestamp',0)>quota.get('timestamp',0) or not quota:
-            quota=snap
-            mode='log'
         now=int(time.time())
-        periods=[]
-        starts={}
+        quota=cycles.current(quota,idx.limit if idx else {},now)
         if idx and quota.get('windows'):
             with contextlib.closing(meter.connect()) as c:
-                starts={p['minutes']:p['start'] for p in cycles.periods(c,quota,now) if p['active']}
-        for w in quota.get('windows',[]):
-            r=w['reset']
-            start=starts.get(w['minutes'],r-w['minutes']*60) if r else None
-            total=None
-            if idx and start and start<=now<r:
-                with contextlib.closing(meter.connect()) as c:
-                    total=c.execute('SELECT coalesce(sum(total),0) FROM events WHERE ts>=? AND ts<?',(start*1000,r*1000)).fetchone()[0]
-            periods.append(dict(**w,start=start,total=total))
+                quota=cycles.summary(c,quota,now)
+        else:
+            quota=cycles.summary(None,quota,now)
         return dict(server=self.id,now=now,version=idx.version if idx else 0,scanned=idx.scanned if idx else 0,
             last=idx.last if idx else 0,progress=idx.progress if idx else {},problem=self.problem,
-            quota=dict(windows=periods,mode=mode,plan=quota.get('plan'),timestamp=quota.get('timestamp')),
+            quota=quota,
             history=history,errors=errors,busy=busy)
 
     def watch(self,server,idle):

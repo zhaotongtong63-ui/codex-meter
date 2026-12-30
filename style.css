@@ -19,6 +19,12 @@ nav button{height:100%}.tools{margin-left:auto;gap:8px;color:#53635e}#live{font-
 .outline{height:38px;padding:0 14px;box-shadow:0 1px 3px #10271f05}.outline:hover,.select select:hover,.search:focus-within{border-color:#acbfb5}.picker #custom{padding:0 10px}
 .heroGrid,.graphGrid{display:grid;gap:var(--gap);margin-bottom:var(--gap);align-items:stretch}
 .heroGrid{grid-template-columns:minmax(366px,37fr) minmax(0,63fr)}
+.quotaSource{font-size:12px;color:#acd0c6;font-variant-numeric:tabular-nums}
+.resetHistory:not([hidden]){display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px 10px;margin:0 0 13px;padding:8px 10px;border-radius:8px;background:#92ffcc12;color:#d2f1e6;font-size:12px;font-variant-numeric:tabular-nums}
+.resetHistory span{display:flex;align-items:center;gap:6px}
+.resetHistory i{width:6px;height:6px;background:#79edbe;border-radius:50%}
+.resetHistory strong{color:#92f6ce;font-weight:600}
+.resetNote{color:#096b56;font-weight:600;margin-bottom:6px}
 .graphGrid{grid-template-columns:minmax(0,64fr) minmax(316px,36fr)}
 .card,.hero{border-radius:var(--r);padding:22px var(--space);min-width:0}
 .card{box-shadow:0 2px 5px #16362604,0 1px 2px #16362603;background:#fff;border:1px solid var(--hair)}
